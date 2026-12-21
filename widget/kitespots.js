@@ -178,7 +178,7 @@ async function loadSessions(regionId, spotIds) {
   let multi = null
   try {
     multi = asList(await getJson(`https://api.open-meteo.com/v1/forecast?${common}&hourly=${vars}&models=${models.join(',')}`))
-  } catch (e) {
+  } catch {
     multi = null
   }
 

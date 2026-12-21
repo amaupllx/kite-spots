@@ -24,6 +24,7 @@ const fr = {
 
   'notice.noAddress': 'Configure ton adresse de départ dans le {link} pour calculer les temps de trajet.',
   'notice.profileLink': 'profil',
+  'nav.label': 'Navigation',
   'notice.base': 'Trajets calculés depuis {base} : ton adresse est loin de cette zone.',
   'error.weather': 'Impossible de charger la météo : {msg}',
   'error.routing': 'Routage indisponible ({msg}) — temps de trajet estimés.',
@@ -37,7 +38,7 @@ const fr = {
   'empty.hintRange': 'Élargis la période ou le trajet max.',
   'more': 'Afficher plus de sessions',
   'footer.static':
-    "Version en ligne : température de l'eau estimée (moyenne saisonnière) et pas d'étoiles Windguru. Lance l'app en local pour les avoir.",
+    "Version en ligne : température des lacs suisses estimée (moyenne saisonnière) et pas d'étoiles Windguru. Lance l'app en local pour les avoir.",
   'footer':
     'Météo : Open-Meteo ({models}) · Eau : {water} · Trajets : OSRM · Cartes : © OpenStreetMap. Les notes sont indicatives : vérifie toujours les conditions et la réglementation locale sur place.',
 
@@ -202,6 +203,7 @@ const en: Record<Key, string> = {
 
   'notice.noAddress': 'Set your home address in your {link} to compute travel times.',
   'notice.profileLink': 'profile',
+  'nav.label': 'Navigation',
   'notice.base': 'Travel times from {base}: your address is far from this area.',
   'error.weather': 'Could not load the forecast: {msg}',
   'error.routing': 'Routing unavailable ({msg}) — travel times are estimates.',
@@ -215,7 +217,7 @@ const en: Record<Key, string> = {
   'empty.hintRange': 'Widen the period or increase the max drive.',
   'more': 'Show more sessions',
   'footer.static':
-    'Online version: estimated water temperature (seasonal average) and no Windguru stars. Run the app locally to get them.',
+    'Online version: estimated Swiss lake temperature (seasonal average) and no Windguru stars. Run the app locally to get them.',
   'footer':
     'Weather: Open-Meteo ({models}) · Water: {water} · Routing: OSRM · Maps: © OpenStreetMap. Ratings are indicative: always check conditions and local regulations on site.',
 
