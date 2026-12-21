@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { REGIONS } from './data/regions'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { REGIONS, REGION_IDS } from './data/regions'
 import { useI18n } from './i18n'
 import { HAS_PROXY } from './config'
 import { useMediaQuery } from './lib/useMediaQuery'
@@ -8,7 +8,7 @@ import { ALL_CRITERIA, CRITERIA, bestSession, rateDay } from './lib/rating'
 import { DEFAULT_PROFILE, useLocalList, useLocalStorage } from './lib/storage'
 import { fetchTravelTimes } from './services/routing'
 import { fetchForecasts, modelLabel } from './services/weather'
-import type { Criteria, DayRating, Place, Profile, Spot, SpotForecast, Travel } from './types'
+import type { Criteria, DayRating, Place, Profile, RegionId, Spot, SpotForecast, Travel } from './types'
 import { ProfilePage } from './components/ProfilePage'
 import { SpotCard } from './components/SpotCard'
 import { SpotMap } from './components/SpotMap'
@@ -31,13 +31,24 @@ export default function App() {
   const [favorites, setFavorites] = useLocalList('kite.favorites')
   const [criteria, setCriteria] = useLocalStorage<Criteria>('kite.criteria', ALL_CRITERIA)
   const [display, setDisplay] = useLocalStorage('kite.display', { showImpact: false })
+  // Lien profond (ex. depuis le widget) : ?region=yeu&spot=yeu-ker-chalon&date=2026-12-22
+  const deepLink = useRef<{ spot?: string; date?: string } | null>(null)
+  if (deepLink.current === null) {
+    const q = new URLSearchParams(window.location.search)
+    deepLink.current = { spot: q.get('spot') ?? undefined, date: q.get('date') ?? undefined }
+    const r = q.get('region') as RegionId | null
+    if (r && REGION_IDS.includes(r) && r !== profile.region) setProfile({ ...profile, region: r })
+    if (q.toString()) window.history.replaceState(null, '', window.location.pathname)
+  }
   const region = REGIONS[profile.region] ?? REGIONS.suisse
   const spots = region.spots
-  const [tab, setTab] = useState<Tab>(profile.address || region.id !== 'suisse' ? 'spots' : 'profil')
+  const [tab, setTab] = useState<Tab>(profile.address || region.id !== 'suisse' || deepLink.current.spot ? 'spots' : 'profil')
   // Transports publics : horaires suisses uniquement.
   const transport = region.transit ? profile.transport : 'car'
 
-  const [forecasts, setForecasts] = useState<SpotForecast[] | null>(null)
+  // Prévisions étiquetées par zone : juste après un changement de zone, celles de l'ancienne
+  // zone ne doivent pas être utilisées avec la nouvelle liste de spots.
+  const [fcState, setFcState] = useState<{ region: RegionId; data: SpotForecast[] } | null>(null)
   const [forecastError, setForecastError] = useState<string | null>(null)
   const [travel, setTravel] = useState<Record<string, Travel>>({})
   const [travelError, setTravelError] = useState<string | null>(null)
@@ -56,12 +67,11 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    setForecasts(null)
     setForecastError(null)
     setSel({ kind: 'day', idx: 0 })
     setExpanded(null)
     fetchForecasts(region)
-      .then((f) => alive && setForecasts(f))
+      .then((data) => alive && setFcState({ region: region.id, data }))
       .catch((e: Error) => alive && setForecastError(e.message))
     return () => {
       alive = false
@@ -87,7 +97,22 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeKey, spots])
 
+  const forecasts = fcState && fcState.region === region.id ? fcState.data : null
   const days = forecasts?.[0]?.days.map((d) => d.date) ?? []
+
+  // Applique le lien profond une fois les prévisions de la bonne zone chargées.
+  useEffect(() => {
+    const link = deepLink.current
+    if (!forecasts || !link?.spot || !forecasts.some((f) => f.spotId === link.spot)) return
+    deepLink.current = {}
+    const idx = link.date ? forecasts[0].days.findIndex((d) => d.date === link.date) : 0
+    setSel({ kind: 'day', idx: Math.max(0, idx) })
+    setShowAll(true)
+    setExpanded(link.spot)
+    setHighlight(link.spot)
+    setTimeout(() => document.getElementById(`card-${link.spot}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300)
+    setTimeout(() => setHighlight(null), 2500)
+  }, [forecasts])
   const shortFmt = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }), [locale])
   const fmtDate = (d: string) => shortFmt.format(new Date(`${d}T12:00:00`))
   const dayLabel = (i: number) => (i === 0 ? t('day.today') : i === 1 ? t('day.tomorrow') : fmtDate(days[i]))
@@ -114,7 +139,10 @@ export default function App() {
   const dayRows: Row[] = useMemo(() => {
     if (!forecasts || sel.kind !== 'day') return []
     const fc = new Map(forecasts.map((f) => [f.spotId, f]))
-    return reachable.map((r) => ({ ...r, rating: rateDay(r.spot, profile, fc.get(r.spot.id)!.days[sel.idx], criteria) }))
+    return reachable.flatMap((r) => {
+      const day = fc.get(r.spot.id)?.days[sel.idx]
+      return day ? [{ ...r, rating: rateDay(r.spot, profile, day, criteria) }] : []
+    })
   }, [forecasts, sel, reachable, profile, criteria])
 
   // Mode semaine / période : meilleure session de 3 h par spot et par jour, tous spots confondus.
@@ -123,7 +151,8 @@ export default function App() {
     const fc = new Map(forecasts.map((f) => [f.spotId, f]))
     const out: Row[] = []
     for (const r of reachable) {
-      const f = fc.get(r.spot.id)!
+      const f = fc.get(r.spot.id)
+      if (!f) continue
       for (let i = sel.from; i <= sel.to; i++) {
         const s = bestSession(r.spot, profile, f.days[i], criteria)
         if (s) out.push({ ...r, rating: s })
@@ -190,20 +219,12 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="logo">🪁</span>
-          <div>
-            <h1>KiteSpots</h1>
-            <button type="button" className="region-chip" onClick={() => setTab('profil')} title={t('profile.region')}>
-              {region.flag} {lang === 'en' ? region.nameEn : region.name} ▾
-            </button>
-          </div>
+          <h1>KiteSpots</h1>
+          <span className="region-flag" title={lang === 'en' ? region.nameEn : region.name} aria-label={lang === 'en' ? region.nameEn : region.name}>
+            {region.flag}
+          </span>
         </div>
         <div className="top-actions">
-          <nav className="tabs">
-            <button className={tab === 'spots' ? 'active' : ''} onClick={() => setTab('spots')}>{t('tab.spots')}</button>
-            <button className={tab === 'profil' ? 'active' : ''} onClick={() => setTab('profil')}>
-              {t('tab.profile')}{profile.name ? ` · ${profile.name}` : ''}
-            </button>
-          </nav>
           <div className="lang" role="group" aria-label="Language">
             {(['fr', 'en'] as const).map((l) => (
               <button key={l} className={lang === l ? 'active' : ''} onClick={() => setLang(l)} aria-pressed={lang === l}>
@@ -453,6 +474,16 @@ export default function App() {
           {!isMobile && <aside className="map-col">{map}</aside>}
         </main>
       )}
+      <nav className="bottom-nav" aria-label={t('nav.label')}>
+        <button className={tab === 'spots' ? 'active' : ''} aria-current={tab === 'spots' ? 'page' : undefined} onClick={() => setTab('spots')}>
+          <span className="nav-icon" aria-hidden>🪁</span>
+          <span>{t('tab.spots')}</span>
+        </button>
+        <button className={tab === 'profil' ? 'active' : ''} aria-current={tab === 'profil' ? 'page' : undefined} onClick={() => setTab('profil')}>
+          <span className="nav-icon" aria-hidden>⚙️</span>
+          <span>{t('tab.profile')}</span>
+        </button>
+      </nav>
     </div>
   )
 }

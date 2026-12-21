@@ -44,6 +44,26 @@ quels spots de kite sont praticables pour chaque jour des 7 prochains jours.
 - **Spots favoris** et carte interactive (Leaflet / OpenStreetMap) : le spot sélectionné passe
   en rouge et l'itinéraire routier depuis ton adresse est tracé.
 
+## Widget iPhone (Scriptable)
+
+`widget/kitespots.js` affiche sur l'écran d'accueil (ou l'écran verrouillé) les **meilleures
+sessions des 3 prochains jours** dans ta zone, avec la même note que l'app : spot, jour, créneau,
+vent et direction, aile conseillée et pastille d'accord des modèles. Toucher une session ouvre
+l'app directement sur ce spot et ce jour.
+
+1. Installe l'app gratuite **Scriptable** (App Store).
+2. Crée un nouveau script, colle le contenu de `widget/kitespots.js` et adapte `CONFIG` en haut
+   (poids, planche, niveau, ailes, zone par défaut).
+3. Ajoute un widget Scriptable sur l'écran d'accueil (petit, moyen ou grand) ou sur l'écran
+   verrouillé, choisis ce script et, si tu veux, un **paramètre** :
+   - `yeu`, `dakhla` ou `suisse` pour la zone ;
+   - `suisse:yvonand,cheyres` pour ne suivre que certains spots (identifiants dans
+     `src/data/regions.ts` et `src/data/spots.ts`).
+
+La liste des spots est lue sur le site (`spots.json`, généré au build), donc le widget suit
+automatiquement les spots ajoutés dans l'app. Rafraîchissement environ toutes les heures (iOS
+décide du moment exact) ; en cas de coupure réseau, les dernières données sont réutilisées.
+
 ## Lancer en local
 
 Prérequis : Node.js ≥ 20.
