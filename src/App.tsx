@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { SPOTS } from './data/spots'
+import { REGIONS } from './data/regions'
 import { useI18n } from './i18n'
 import { HAS_PROXY } from './config'
 import { useMediaQuery } from './lib/useMediaQuery'
@@ -7,8 +7,8 @@ import { haversineKm } from './lib/geo'
 import { ALL_CRITERIA, CRITERIA, bestSession, rateDay } from './lib/rating'
 import { DEFAULT_PROFILE, useLocalList, useLocalStorage } from './lib/storage'
 import { fetchTravelTimes } from './services/routing'
-import { fetchForecasts } from './services/weather'
-import type { Criteria, DayRating, Profile, Spot, SpotForecast, Travel } from './types'
+import { fetchForecasts, modelLabel } from './services/weather'
+import type { Criteria, DayRating, Place, Profile, Spot, SpotForecast, Travel } from './types'
 import { ProfilePage } from './components/ProfilePage'
 import { SpotCard } from './components/SpotCard'
 import { SpotMap } from './components/SpotMap'
@@ -31,7 +31,11 @@ export default function App() {
   const [favorites, setFavorites] = useLocalList('kite.favorites')
   const [criteria, setCriteria] = useLocalStorage<Criteria>('kite.criteria', ALL_CRITERIA)
   const [display, setDisplay] = useLocalStorage('kite.display', { showImpact: false })
-  const [tab, setTab] = useState<Tab>(profile.address ? 'spots' : 'profil')
+  const region = REGIONS[profile.region] ?? REGIONS.suisse
+  const spots = region.spots
+  const [tab, setTab] = useState<Tab>(profile.address || region.id !== 'suisse' ? 'spots' : 'profil')
+  // Transports publics : horaires suisses uniquement.
+  const transport = region.transit ? profile.transport : 'car'
 
   const [forecasts, setForecasts] = useState<SpotForecast[] | null>(null)
   const [forecastError, setForecastError] = useState<string | null>(null)
@@ -51,19 +55,37 @@ export default function App() {
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   useEffect(() => {
-    fetchForecasts(SPOTS)
-      .then(setForecasts)
-      .catch((e: Error) => setForecastError(e.message))
-  }, [])
+    let alive = true
+    setForecasts(null)
+    setForecastError(null)
+    setSel({ kind: 'day', idx: 0 })
+    setExpanded(null)
+    fetchForecasts(region)
+      .then((f) => alive && setForecasts(f))
+      .catch((e: Error) => alive && setForecastError(e.message))
+    return () => {
+      alive = false
+    }
+  }, [region])
 
-  const home = profile.address
+  // Point de départ : l'adresse du profil si elle est dans la zone, sinon le logement type de la zone.
+  const addressNear = !!profile.address && spots.some((s) => haversineKm(profile.address!.lat, profile.address!.lon, s.lat, s.lon) < 250)
+  const usingBase = !addressNear && (!!profile.address || region.id !== 'suisse')
+  const home: Place | null = addressNear ? profile.address : usingBase ? region.base : null
+  const homeKey = home ? `${home.lat},${home.lon}` : ''
   useEffect(() => {
     if (!home) return
+    let alive = true
+    setTravel({})
     setTravelError(null)
-    fetchTravelTimes(home, SPOTS)
-      .then(setTravel)
-      .catch((e: Error) => setTravelError(e.message))
-  }, [home])
+    fetchTravelTimes(home, spots)
+      .then((tr) => alive && setTravel(tr))
+      .catch((e: Error) => alive && setTravelError(e.message))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeKey, spots])
 
   const days = forecasts?.[0]?.days.map((d) => d.date) ?? []
   const shortFmt = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }), [locale])
@@ -72,7 +94,7 @@ export default function App() {
 
   // Spots à portée (trajet max, rayon, favoris), indépendamment du jour.
   const reachable = useMemo(() => {
-    return SPOTS.map((spot) => {
+    return spots.map((spot) => {
       const crowKm = home ? haversineKm(home.lat, home.lon, spot.lat, spot.lon) : 0
       const real = travel[spot.id]
       // Secours si OSRM indisponible : distance à vol d'oiseau × 1.35 à ~65 km/h.
@@ -84,7 +106,7 @@ export default function App() {
         (radiusKm === 0 || r.crowKm <= radiusKm) &&
         (!favOnly || favorites.includes(r.spot.id)),
     )
-  }, [home, travel, profile.maxTravelMin, radiusKm, favOnly, favorites])
+  }, [spots, home, travel, profile.maxTravelMin, radiusKm, favOnly, favorites])
 
   const byTravel = (a: Row, b: Row) => (a.travel?.durationMin ?? 0) - (b.travel?.durationMin ?? 0)
 
@@ -158,7 +180,7 @@ export default function App() {
       radiusKm={radiusKm}
       selectedId={expanded ? expanded.split('|')[0] : null}
       session={selectedRow ? { date: selectedRow.rating.date, startHour: selectedRow.rating.window?.start ?? null } : null}
-      transport={profile.transport}
+      transport={transport}
       onSelect={selectFromMap}
     />
   )
@@ -169,8 +191,10 @@ export default function App() {
         <div className="brand">
           <span className="logo">🪁</span>
           <div>
-            <h1>KiteSpots CH</h1>
-            <span className="muted small">{t('app.tagline')}</span>
+            <h1>KiteSpots</h1>
+            <button type="button" className="region-chip" onClick={() => setTab('profil')} title={t('profile.region')}>
+              {region.flag} {lang === 'en' ? region.nameEn : region.name} ▾
+            </button>
           </div>
         </div>
         <div className="top-actions">
@@ -203,6 +227,9 @@ export default function App() {
       ) : (
         <main className="container layout">
           <section className="list-col">
+            {usingBase && (
+              <div className="card notice small">{t('notice.base', { base: region.base.label })}</div>
+            )}
             {!home && (
               <div className="card notice">
                 {t('notice.noAddress', { link: '\u0000' }).split('\u0000')[0]}
@@ -289,7 +316,7 @@ export default function App() {
                 <span>⚙️ {t('filters.title')}</span>
                 <span className="muted small">
                   {radiusKm ? `${radiusKm} km · ` : ''}
-                  {profile.maxTravelMin} min · {t(`mode.${profile.transport}`)}
+                  {profile.maxTravelMin} min · {t(`mode.${transport}`)}
                   {favOnly ? ` · ♥` : ''}
                   {activeCriteria < CRITERIA.length ? ` · ${t('scoring.short', { n: activeCriteria, total: CRITERIA.length })}` : ''}
                 </span>
@@ -310,7 +337,7 @@ export default function App() {
                   onChange={(e) => setProfile({ ...profile, maxTravelMin: Number(e.target.value) })}
                 />
               </label>
-              <div className="mode-toggle" role="group" aria-label={t('filters.mode')}>
+              {region.transit && <div className="mode-toggle" role="group" aria-label={t('filters.mode')}>
                 {(['car', 'transit'] as const).map((m) => (
                   <button
                     key={m}
@@ -321,7 +348,7 @@ export default function App() {
                     {t(`mode.${m}`)}
                   </button>
                 ))}
-              </div>
+              </div>}
               <div className="toggles">
                 <label className="check"><input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} /> {t('filters.favOnly')}</label>
                 {!isRange && (
@@ -345,7 +372,7 @@ export default function App() {
                 </label>
               </fieldset>
               <div className="profile-recap muted small">
-                {profile.transport === 'transit' && <>{t('filters.carBased')} </>}
+                {transport === 'transit' && <>{t('filters.carBased')} </>}
                 {profile.weight} kg · {t('filters.kites')} {profile.kites.length ? profile.kites.join(' / ') + ' m²' : t('filters.none')}
               </div>
             </div>
@@ -390,11 +417,12 @@ export default function App() {
                 <div key={key} id={`card-${key}`}>
                   <SpotCard
                     spot={r.spot}
+                    region={region}
                     rating={r.rating}
                     dateLabel={isRange ? fmtDate(r.rating.date) : undefined}
                     travel={r.travel}
                     home={home}
-                    transport={profile.transport}
+                    transport={transport}
                     travelEstimated={r.estimated}
                     favorite={favorites.includes(r.spot.id)}
                     onToggleFavorite={() => toggleFav(r.spot.id)}
@@ -415,7 +443,10 @@ export default function App() {
 
             <footer className="foot muted small">
               {!HAS_PROXY && <p className="static-note">{t('footer.static')}</p>}
-              {t('footer')}
+              {t('footer', {
+                models: region.models.main.map(modelLabel).join(' → '),
+                water: region.id === 'suisse' ? 'Alplakes / Eawag' : 'Open-Meteo Marine',
+              })}
             </footer>
           </section>
 

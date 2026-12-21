@@ -40,6 +40,7 @@ export function useLocalList(key: string) {
 }
 
 export const DEFAULT_PROFILE: Profile = {
+  region: 'suisse',
   name: '',
   weight: 75,
   level: 'intermediaire',

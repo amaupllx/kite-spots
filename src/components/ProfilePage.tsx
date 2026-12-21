@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Board, Level, Place, Profile } from '../types'
 import { useI18n } from '../i18n'
 import { searchAddress } from '../services/geocode'
-import { SPOTS } from '../data/spots'
+import { REGIONS, REGION_IDS } from '../data/regions'
 import { HeartButton } from './ui'
 
 interface Props {
@@ -58,6 +58,30 @@ export function ProfilePage({ profile, onChange, favorites, onToggleFavorite, on
 
   return (
     <div className="profile">
+      <section className="card form-card">
+        <h2>{t('profile.region')}</h2>
+        <div className="region-pick" role="radiogroup" aria-label={t('profile.region')}>
+          {REGION_IDS.map((id) => {
+            const r = REGIONS[id]
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={profile.region === id}
+                className={profile.region === id ? 'active' : ''}
+                onClick={() => set('region', id)}
+              >
+                <span className="flag">{r.flag}</span>
+                <strong>{lang === 'en' ? r.nameEn : r.name}</strong>
+                <span className="muted small">{t('profile.regionSpots', { n: r.spots.length })}</span>
+              </button>
+            )
+          })}
+        </div>
+        <p className="muted small">{t('profile.regionHint', { base: REGIONS[profile.region]?.base.label ?? '' })}</p>
+      </section>
+
       <section className="card form-card">
         <h2>{t('profile.title')}</h2>
         <div className="grid2">
@@ -139,7 +163,7 @@ export function ProfilePage({ profile, onChange, favorites, onToggleFavorite, on
       <section className="card form-card">
         <h2>{t('profile.favorites')}</h2>
         <ul className="fav-list">
-          {SPOTS.map((s) => (
+          {(REGIONS[profile.region] ?? REGIONS.suisse).spots.map((s) => (
             <li key={s.id}>
               <HeartButton active={favorites.includes(s.id)} onClick={() => onToggleFavorite(s.id)} />
               <span>{s.name}</span>
@@ -150,7 +174,7 @@ export function ProfilePage({ profile, onChange, favorites, onToggleFavorite, on
       </section>
 
       <div className="profile-actions">
-        <button className="btn primary big" onClick={onDone} disabled={!profile.address || profile.kites.length === 0}>
+        <button className="btn primary big" onClick={onDone} disabled={(!profile.address && profile.region === 'suisse') || profile.kites.length === 0}>
           {t('profile.done')}
         </button>
       </div>

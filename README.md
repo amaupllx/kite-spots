@@ -1,4 +1,4 @@
-# KiteSpots CH 🪁
+# KiteSpots 🪁
 
 Application web locale (React + TypeScript + Vite) pour savoir, depuis ton adresse en Suisse,
 quels spots de kite sont praticables pour chaque jour des 7 prochains jours.
@@ -21,6 +21,15 @@ quels spots de kite sont praticables pour chaque jour des 7 prochains jours.
   k selon la planche), avec indication idéale / surtoilé / sous-toilé.
 - **Détail horaire (heures de jour uniquement)** : vent moyen, rafales, direction, aile,
   température de l'air, probabilité et cumul de pluie.
+- **Plusieurs zones de navigation**, au choix dans le profil (et via le nom de zone sous le
+  titre) : **Suisse romande**, **Île d'Yeu** (Ker Châlon, Grande Conche, plage des Vieilles) et
+  **baie de Dakhla** (lagune PK25, Speed Spot, Dune Blanche, Lassarga, Oum Labouir). Chaque zone
+  a son fuseau horaire et sa propre cascade de modèles : AROME HD → ICON-EU → ECMWF à Yeu,
+  ECMWF (second avis GFS) à Dakhla. Hors de la zone de ton adresse, les trajets partent d'un
+  logement type (Port-Joinville, Dakhla ville) ; les transports publics restent réservés à la
+  Suisse. Eau des spots en mer : modèle marin d'Open-Meteo. Les coordonnées des nouveaux spots
+  sont approximatives : vérifie la réglementation locale (à Yeu, kite autorisé en juillet–août
+  uniquement à la Grande Conche).
 - **Indicateur de fiabilité** : chaque heure compare le modèle principal à un second avis
   (AROME jusqu'à ~48 h, puis ECMWF). Pastille verte / orange / rouge selon l'écart de vent
   (≤ 3 nds ou 20 %) et de direction (≤ 30°), et résumé « Modèles d'accord / en désaccord »
@@ -67,7 +76,7 @@ Le profil et les favoris restent stockés dans le navigateur de chaque visiteur.
 | --- | --- |
 | Vent, rafales | [Open-Meteo](https://open-meteo.com) : cascade MétéoSuisse ICON-CH1 (1 km, ≈ 0–33 h) → ICON-CH2 (2 km, ≈ 5 j) → ECMWF IFS (9 km) ; second avis Météo-France AROME HD (1,3 km, ≈ 48 h) puis ECMWF |
 | Température, pluie, lever/coucher du soleil | [Open-Meteo](https://open-meteo.com) (choix automatique du meilleur modèle) |
-| Température de l'eau | [Alplakes](https://www.alplakes.eawag.ch) – Eawag |
+| Température de l'eau | [Alplakes](https://www.alplakes.eawag.ch) – Eawag (lacs suisses), [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) (mer) |
 | Temps de trajet | [OSRM](https://project-osrm.org) (serveur de démo public) |
 | Horaires transports publics | [transport.opendata.ch](https://transport.opendata.ch) |
 | Seuils des étoiles Windguru | windguru.net (API interne, usage personnel) |

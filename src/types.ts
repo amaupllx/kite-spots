@@ -8,7 +8,12 @@ export interface Place {
   lon: number
 }
 
+/** Zones de navigation proposées (chacune avec ses spots, son fuseau et ses modèles météo). */
+export type RegionId = 'suisse' | 'yeu' | 'dakhla'
+
 export interface Profile {
+  /** Zone affichée. */
+  region: RegionId
   name: string
   weight: number // kg
   level: Level
@@ -44,11 +49,13 @@ export interface Spot {
   windguruApprox?: string
   alplakes?: AlplakesRef
   /** Profil thermique du plan d'eau pour l'estimation de secours (°C moyens par mois). */
-  waterClimate: 'plaine' | 'grand-lac' | 'altitude'
+  waterClimate: 'plaine' | 'grand-lac' | 'altitude' | 'vendee' | 'dakhla'
+  /** Spot en mer : température de l'eau via le modèle marin d'Open-Meteo. */
+  sea?: boolean
 }
 
 /** Modèles de vent utilisés, du plus fin au plus large ; « auto » = choix automatique d'Open-Meteo (secours). */
-export type WindModel = 'icon_ch1' | 'icon_ch2' | 'arome' | 'ecmwf' | 'auto'
+export type WindModel = 'icon_ch1' | 'icon_ch2' | 'arome' | 'icon_d2' | 'icon_eu' | 'ecmwf' | 'gfs' | 'auto'
 
 /** Accord entre le modèle principal et le second avis ; null = pas de second modèle à cette échéance. */
 export type Confidence = 'high' | 'medium' | 'low' | null

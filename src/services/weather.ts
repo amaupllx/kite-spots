@@ -1,4 +1,5 @@
 import type { Confidence, DayForecast, HourForecast, Spot, SpotForecast, WindModel, WindValue } from '../types'
+import type { Region } from '../data/regions'
 
 const CACHE_MS = 30 * 60 * 1000
 let cache: { key: string; at: number; data: SpotForecast[] } | null = null
@@ -6,31 +7,36 @@ let cache: { key: string; at: number; data: SpotForecast[] } | null = null
 const BASE = 'https://api.open-meteo.com/v1/forecast'
 
 /**
- * Cascade du vent, du plus fin au plus large : pour chaque heure on prend le premier modèle
- * qui a une valeur (chacun s'arrête à sa propre échéance, au-delà Open-Meteo renvoie null).
- *  - ICON-CH1 (MétéoSuisse, ~1 km) ≈ 0–33 h
- *  - ICON-CH2 (MétéoSuisse, ~2 km) ≈ 33–120 h
- *  - ECMWF IFS (~9 km)             ≈ 120 h et au-delà
- * Second avis pour l'indicateur de confiance : AROME France HD (1,3 km, ≈ 0–48 h), puis ECMWF
- * tant que le modèle principal est ICON-CH. Chaque modèle est demandé séparément : si l'un
- * est indisponible (ou hors domaine), on retombe sur le suivant, et en dernier recours sur le
- * choix automatique d'Open-Meteo (« best_match »).
+ * Cascade du vent, définie par zone (voir data/regions.ts) : pour chaque heure on prend le
+ * premier modèle qui a une valeur (chacun s'arrête à sa propre échéance ou hors de son domaine,
+ * Open-Meteo renvoie alors null). En Suisse : ICON-CH1 (1 km, ≈ 0–33 h) → ICON-CH2 (2 km, ≈ 5 j)
+ * → ECMWF IFS (9 km). Le second avis sert à l'indicateur de confiance. Chaque modèle est demandé
+ * séparément : s'il est indisponible, on passe au suivant, et en dernier recours au choix
+ * automatique d'Open-Meteo (« best_match »).
  */
-const API_MODEL: Record<Exclude<WindModel, 'auto'>, string> = {
+type ApiModel = Exclude<WindModel, 'auto'>
+const API_MODEL: Record<ApiModel, string> = {
   icon_ch1: 'meteoswiss_icon_ch1',
   icon_ch2: 'meteoswiss_icon_ch2',
   arome: 'meteofrance_arome_france_hd',
+  icon_d2: 'icon_d2',
+  icon_eu: 'icon_eu',
   ecmwf: 'ecmwf_ifs',
+  gfs: 'gfs_seamless',
 }
-const CASCADE: WindModel[] = ['icon_ch1', 'icon_ch2', 'ecmwf']
 
 export const MODEL_INFO: Record<WindModel, { name: string; res: string }> = {
   icon_ch1: { name: 'ICON-CH1', res: '1 km' },
   icon_ch2: { name: 'ICON-CH2', res: '2 km' },
   arome: { name: 'AROME HD', res: '1,3 km' },
+  icon_d2: { name: 'ICON-D2', res: '2 km' },
+  icon_eu: { name: 'ICON-EU', res: '7 km' },
   ecmwf: { name: 'ECMWF IFS', res: '9 km' },
+  gfs: { name: 'GFS', res: '13 km' },
   auto: { name: 'Open-Meteo auto', res: '' },
 }
+
+export const modelLabel = (m: WindModel) => `${MODEL_INFO[m].name}${MODEL_INFO[m].res ? ` ${MODEL_INFO[m].res}` : ''}`
 
 interface OMResponse {
   hourly: {
@@ -58,12 +64,12 @@ interface OMWind {
 /** Vent d'un modèle pour un spot, indexé par heure locale « YYYY-MM-DDTHH:MM ». */
 type WindSeries = Map<string, { wind: number; gust: number | null; dir: number | null }>
 
-function commonParams(spots: Spot[]) {
+function commonParams(spots: Spot[], timezone: string) {
   return {
     latitude: spots.map((s) => s.lat.toFixed(4)).join(','),
     longitude: spots.map((s) => s.lon.toFixed(4)).join(','),
     wind_speed_unit: 'kn',
-    timezone: 'Europe/Zurich',
+    timezone,
     forecast_days: '7',
   }
 }
@@ -76,10 +82,10 @@ async function fetchJson<T>(params: Record<string, string>): Promise<T[]> {
 }
 
 /** Série de vent d'un modèle pour chaque spot ; null si le modèle n'a pas pu être chargé. */
-async function fetchModel(spots: Spot[], model: string): Promise<WindSeries[] | null> {
+async function fetchModel(spots: Spot[], timezone: string, model: string): Promise<WindSeries[] | null> {
   try {
     const list = await fetchJson<OMWind>({
-      ...commonParams(spots),
+      ...commonParams(spots, timezone),
       hourly: 'wind_speed_10m,wind_gusts_10m,wind_direction_10m',
       models: model,
     })
@@ -98,32 +104,33 @@ async function fetchModel(spots: Spot[], model: string): Promise<WindSeries[] | 
   }
 }
 
-/** Prévisions horaires 7 jours : cascade de modèles fins → larges + second avis (voir plus haut). */
-export async function fetchForecasts(spots: Spot[]): Promise<SpotForecast[]> {
-  const key = spots.map((s) => s.id).join(',')
+/** Prévisions horaires 7 jours des spots d'une zone : cascade de modèles fins → larges + second avis. */
+export async function fetchForecasts(region: Region): Promise<SpotForecast[]> {
+  const spots = region.spots
+  const key = `${region.id}:${spots.map((s) => s.id).join(',')}`
   if (cache && cache.key === key && Date.now() - cache.at < CACHE_MS) return cache.data
 
-  const ids = Object.keys(API_MODEL) as Exclude<WindModel, 'auto'>[]
+  const ids = [...new Set([...region.models.main, ...region.models.alt])].filter((m): m is ApiModel => m !== 'auto')
   const [base, ...series] = await Promise.all([
     // Appel de base (choix automatique) : température, pluie, temps, soleil, et vent de secours.
     fetchJson<OMResponse>({
-      ...commonParams(spots),
+      ...commonParams(spots, region.timezone),
       hourly: 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation_probability,precipitation,weather_code',
       daily: 'sunrise,sunset',
     }),
-    ...ids.map((id) => fetchModel(spots, API_MODEL[id])),
+    ...ids.map((id) => fetchModel(spots, region.timezone, API_MODEL[id])),
   ])
-  const byModel = Object.fromEntries(ids.map((id, i) => [id, series[i]])) as Record<Exclude<WindModel, 'auto'>, WindSeries[] | null>
+  const byModel = new Map(ids.map((id, i) => [id, series[i]]))
 
   const data = base.map((r, i) => ({
     spotId: spots[i].id,
-    days: toDays(r, (id) => byModel[id]?.[i]),
+    days: toDays(r, region, (id) => byModel.get(id)?.[i]),
   }))
   cache = { key, at: Date.now(), data }
   return data
 }
 
-function toDays(r: OMResponse, model: (id: Exclude<WindModel, 'auto'>) => WindSeries | undefined): DayForecast[] {
+function toDays(r: OMResponse, region: Region, model: (id: ApiModel) => WindSeries | undefined): DayForecast[] {
   const h = r.hourly
   return r.daily.time.map((date, d) => {
     const sunrise = r.daily.sunrise[d]
@@ -135,14 +142,22 @@ function toDays(r: OMResponse, model: (id: Exclude<WindModel, 'auto'>) => WindSe
       const mid = addMinutes(t, 30)
       if (mid < sunrise || mid > sunset) return
       const auto: WindValue = { model: 'auto', wind: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i] }
-      const pick = (id: Exclude<WindModel, 'auto'>): WindValue | null => {
+      const pick = (id: WindModel): WindValue | null => {
+        if (id === 'auto') return auto
         const v = model(id)?.get(t)
         // Rafales ou direction absentes d'un modèle : on complète avec le choix automatique.
         return v ? { model: id, wind: v.wind, gust: Math.max(v.gust ?? auto.gust, v.wind), dir: v.dir ?? auto.dir } : null
       }
-      const main = (CASCADE as Exclude<WindModel, 'auto'>[]).map(pick).find((v) => v !== null) ?? auto
-      const alt =
-        main.model === 'icon_ch1' || main.model === 'icon_ch2' ? (pick('arome') ?? pick('ecmwf')) : main.model === 'auto' ? pick('arome') : null
+      const first = (list: WindModel[], skip?: WindModel) => {
+        for (const id of list) {
+          if (id === skip) continue
+          const v = pick(id)
+          if (v) return v
+        }
+        return null
+      }
+      const main = first(region.models.main) ?? auto
+      const alt = first(region.models.alt, main.model)
       hours.push({
         time: t,
         hour: Number(t.slice(11, 13)),

@@ -417,3 +417,11 @@ img, svg, video, canvas { max-width: 100%; }
 .conf-cell .small { font-size: 0.72rem; }
 .conf-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 .conf-chip.conf-low { color: var(--bad); }
+
+/* Zones de navigation */
+.region-chip { border: 0; background: none; padding: 0; color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.region-chip:hover { color: var(--accent); }
+.region-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.region-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.region-pick button.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.region-pick .flag { font-size: 1.4rem; line-height: 1; }

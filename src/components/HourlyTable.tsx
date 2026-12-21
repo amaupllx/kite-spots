@@ -4,9 +4,10 @@ import { useI18n } from '../i18n'
 import { dirLabel } from '../lib/geo'
 import { scoreClass, windClass } from '../lib/classes'
 import { WindArrow } from './ui'
-import { MODEL_INFO } from '../services/weather'
+import { MODEL_INFO, modelLabel } from '../services/weather'
+import type { Region } from '../data/regions'
 
-export function HourlyTable({ rating, wgLimits, showImpact = false }: { rating: DayRating; wgLimits?: WgLimits | null; showImpact?: boolean }) {
+export function HourlyTable({ rating, region, wgLimits, showImpact = false }: { rating: DayRating; region: Region; wgLimits?: WgLimits | null; showImpact?: boolean }) {
   const { t, dir } = useI18n()
   if (rating.hours.length === 0) return <p className="muted">{t('table.none')}</p>
   return (
@@ -70,7 +71,7 @@ export function HourlyTable({ rating, wgLimits, showImpact = false }: { rating: 
         <span className="fit-surtoile kite-tag">{t('legend.over')}</span>{' '}
         <span className="fit-soustoile kite-tag">{t('legend.under')}</span> {t('legend.suffix')}
       </p>
-      <p className="legend small muted">{t('conf.legend')}</p>
+      <p className="legend small muted">{t('conf.legend', { main: region.models.main.map(modelLabel).join(' → '), alt: region.models.alt.map(modelLabel).join(' → ') })}</p>
       {showImpact && <p className="legend small muted">{t('legend.impact')}</p>}
     </>
   )
