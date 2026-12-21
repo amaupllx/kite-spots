@@ -15,7 +15,7 @@ const BASE = 'https://api.open-meteo.com/v1/forecast'
  * automatique d'Open-Meteo (« best_match »).
  */
 type ApiModel = Exclude<WindModel, 'auto'>
-const API_MODEL: Record<ApiModel, string> = {
+export const API_MODEL: Record<ApiModel, string> = {
   icon_ch1: 'meteoswiss_icon_ch1',
   icon_ch2: 'meteoswiss_icon_ch2',
   arome: 'meteofrance_arome_france_hd',

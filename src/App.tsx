@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { REGIONS } from './data/regions'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { REGIONS, REGION_IDS } from './data/regions'
 import { useI18n } from './i18n'
 import { HAS_PROXY } from './config'
 import { useMediaQuery } from './lib/useMediaQuery'
@@ -8,7 +8,7 @@ import { ALL_CRITERIA, CRITERIA, bestSession, rateDay } from './lib/rating'
 import { DEFAULT_PROFILE, useLocalList, useLocalStorage } from './lib/storage'
 import { fetchTravelTimes } from './services/routing'
 import { fetchForecasts, modelLabel } from './services/weather'
-import type { Criteria, DayRating, Place, Profile, Spot, SpotForecast, Travel } from './types'
+import type { Criteria, DayRating, Place, Profile, RegionId, Spot, SpotForecast, Travel } from './types'
 import { ProfilePage } from './components/ProfilePage'
 import { SpotCard } from './components/SpotCard'
 import { SpotMap } from './components/SpotMap'
@@ -31,9 +31,18 @@ export default function App() {
   const [favorites, setFavorites] = useLocalList('kite.favorites')
   const [criteria, setCriteria] = useLocalStorage<Criteria>('kite.criteria', ALL_CRITERIA)
   const [display, setDisplay] = useLocalStorage('kite.display', { showImpact: false })
+  // Lien profond (ex. depuis le widget) : ?region=yeu&spot=yeu-ker-chalon&date=2026-12-22
+  const deepLink = useRef<{ spot?: string; date?: string } | null>(null)
+  if (deepLink.current === null) {
+    const q = new URLSearchParams(window.location.search)
+    deepLink.current = { spot: q.get('spot') ?? undefined, date: q.get('date') ?? undefined }
+    const r = q.get('region') as RegionId | null
+    if (r && REGION_IDS.includes(r) && r !== profile.region) setProfile({ ...profile, region: r })
+    if (q.toString()) window.history.replaceState(null, '', window.location.pathname)
+  }
   const region = REGIONS[profile.region] ?? REGIONS.suisse
   const spots = region.spots
-  const [tab, setTab] = useState<Tab>(profile.address || region.id !== 'suisse' ? 'spots' : 'profil')
+  const [tab, setTab] = useState<Tab>(profile.address || region.id !== 'suisse' || deepLink.current.spot ? 'spots' : 'profil')
   // Transports publics : horaires suisses uniquement.
   const transport = region.transit ? profile.transport : 'car'
 
@@ -88,6 +97,20 @@ export default function App() {
   }, [homeKey, spots])
 
   const days = forecasts?.[0]?.days.map((d) => d.date) ?? []
+
+  // Applique le lien profond une fois les prévisions de la bonne zone chargées.
+  useEffect(() => {
+    const link = deepLink.current
+    if (!forecasts || !link?.spot || !forecasts.some((f) => f.spotId === link.spot)) return
+    deepLink.current = {}
+    const idx = link.date ? forecasts[0].days.findIndex((d) => d.date === link.date) : 0
+    setSel({ kind: 'day', idx: Math.max(0, idx) })
+    setShowAll(true)
+    setExpanded(link.spot)
+    setHighlight(link.spot)
+    setTimeout(() => document.getElementById(`card-${link.spot}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300)
+    setTimeout(() => setHighlight(null), 2500)
+  }, [forecasts])
   const shortFmt = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }), [locale])
   const fmtDate = (d: string) => shortFmt.format(new Date(`${d}T12:00:00`))
   const dayLabel = (i: number) => (i === 0 ? t('day.today') : i === 1 ? t('day.tomorrow') : fmtDate(days[i]))
