@@ -24,6 +24,7 @@ const fr = {
 
   'notice.noAddress': 'Configure ton adresse de départ dans le {link} pour calculer les temps de trajet.',
   'notice.profileLink': 'profil',
+  'notice.base': 'Trajets calculés depuis {base} : ton adresse est loin de cette zone.',
   'error.weather': 'Impossible de charger la météo : {msg}',
   'error.routing': 'Routage indisponible ({msg}) — temps de trajet estimés.',
   'loading': 'Chargement des prévisions…',
@@ -38,7 +39,7 @@ const fr = {
   'footer.static':
     "Version en ligne : température de l'eau estimée (moyenne saisonnière) et pas d'étoiles Windguru. Lance l'app en local pour les avoir.",
   'footer':
-    'Météo : Open-Meteo (MétéoSuisse ICON-CH1/CH2, Météo-France AROME, ECMWF) · Eau : Alplakes / Eawag · Trajets : OSRM · Cartes : © OpenStreetMap. Les notes sont indicatives : vérifie toujours les conditions et la réglementation locale sur place.',
+    'Météo : Open-Meteo ({models}) · Eau : {water} · Trajets : OSRM · Cartes : © OpenStreetMap. Les notes sont indicatives : vérifie toujours les conditions et la réglementation locale sur place.',
 
   'summary.nodata': 'Pas de données',
   'summary.nowind': 'Pas assez de vent (max {max} nds)',
@@ -57,6 +58,7 @@ const fr = {
   'fact.kiteNone': 'aucune adaptée',
   'fact.kiteIdeal': 'Taille théorique ≈ {size} m²',
   'water.alplakes': 'Alplakes (Eawag)',
+  'water.marine': 'Open-Meteo Marine (modèle océanique)',
   'water.today': "valeur d'aujourd'hui (simulation non dispo pour ce jour)",
   'water.estimate': 'Estimation – moyenne saisonnière',
   'link.route': 'Itinéraire ↗',
@@ -77,7 +79,7 @@ const fr = {
   'conf.none': 'Pas de second modèle à cette échéance (fiabilité réduite)',
   'conf.detail': '{main} ({res}) : {wind} nds {dir} · {alt} ({altRes}) : {altWind} nds {altDir}',
   'conf.only': 'Modèle : {main} ({res})',
-  'conf.legend': 'Fiab. : accord entre le modèle principal (ICON-CH1 1 km ≈ 0–33 h, ICON-CH2 2 km ≈ jusqu’à 5 j, puis ECMWF 9 km) et un second avis (AROME 1,3 km ≈ 0–48 h, puis ECMWF). Vert : écart ≤ 3 nds (ou 20 %) et ≤ 30° · orange : jusqu’au double · rouge : au-delà · « – » : un seul modèle.',
+  'conf.legend': 'Fiab. : accord entre le modèle principal ({main}, du plus fin au plus large selon l’échéance) et un second avis ({alt}). Vert : écart ≤ 3 nds (ou 20 %) et ≤ 30° · orange : jusqu’au double · rouge : au-delà · « – » : un seul modèle.',
   'conf.chip.high': 'Modèles d’accord',
   'conf.chip.medium': 'Modèles partagés',
   'conf.chip.low': 'Modèles en désaccord',
@@ -114,6 +116,9 @@ const fr = {
   'board.foil': 'Foil',
 
   'profile.title': 'Mon profil',
+  'profile.region': 'Zone de navigation',
+  'profile.regionSpots': '{n} spots',
+  'profile.regionHint': 'Change de zone pour voir ses spots et ses prévisions ; ton profil, tes ailes et tes favoris sont conservés. Hors de la zone de ton adresse, les trajets partent de {base}.',
   'profile.name': 'Prénom',
   'profile.optional': 'optionnel',
   'profile.weight': 'Poids (kg)',
@@ -197,6 +202,7 @@ const en: Record<Key, string> = {
 
   'notice.noAddress': 'Set your home address in your {link} to compute travel times.',
   'notice.profileLink': 'profile',
+  'notice.base': 'Travel times from {base}: your address is far from this area.',
   'error.weather': 'Could not load the forecast: {msg}',
   'error.routing': 'Routing unavailable ({msg}) — travel times are estimates.',
   'loading': 'Loading forecasts…',
@@ -211,7 +217,7 @@ const en: Record<Key, string> = {
   'footer.static':
     'Online version: estimated water temperature (seasonal average) and no Windguru stars. Run the app locally to get them.',
   'footer':
-    'Weather: Open-Meteo (MeteoSwiss ICON-CH1/CH2, Météo-France AROME, ECMWF) · Water: Alplakes / Eawag · Routing: OSRM · Maps: © OpenStreetMap. Ratings are indicative: always check conditions and local regulations on site.',
+    'Weather: Open-Meteo ({models}) · Water: {water} · Routing: OSRM · Maps: © OpenStreetMap. Ratings are indicative: always check conditions and local regulations on site.',
 
   'summary.nodata': 'No data',
   'summary.nowind': 'Not enough wind (max {max} kn)',
@@ -230,6 +236,7 @@ const en: Record<Key, string> = {
   'fact.kiteNone': 'none suitable',
   'fact.kiteIdeal': 'Theoretical size ≈ {size} m²',
   'water.alplakes': 'Alplakes (Eawag)',
+  'water.marine': 'Open-Meteo Marine (ocean model)',
   'water.today': "today's value (no simulation for that day)",
   'water.estimate': 'Estimate – seasonal average',
   'link.route': 'Directions ↗',
@@ -250,7 +257,7 @@ const en: Record<Key, string> = {
   'conf.none': 'No second model at this lead time (reduced confidence)',
   'conf.detail': '{main} ({res}): {wind} kn {dir} · {alt} ({altRes}): {altWind} kn {altDir}',
   'conf.only': 'Model: {main} ({res})',
-  'conf.legend': 'Conf.: agreement between the main model (ICON-CH1 1 km ≈ 0–33 h, ICON-CH2 2 km ≈ up to 5 days, then ECMWF 9 km) and a second opinion (AROME 1.3 km ≈ 0–48 h, then ECMWF). Green: spread ≤ 3 kn (or 20%) and ≤ 30° · orange: up to twice that · red: beyond · “–”: single model.',
+  'conf.legend': 'Conf.: agreement between the main model ({main}, finest to coarsest with lead time) and a second opinion ({alt}). Green: spread ≤ 3 kn (or 20%) and ≤ 30° · orange: up to twice that · red: beyond · “–”: single model.',
   'conf.chip.high': 'Models agree',
   'conf.chip.medium': 'Models partly agree',
   'conf.chip.low': 'Models disagree',
@@ -287,6 +294,9 @@ const en: Record<Key, string> = {
   'board.foil': 'Foil',
 
   'profile.title': 'My profile',
+  'profile.region': 'Riding area',
+  'profile.regionSpots': '{n} spots',
+  'profile.regionHint': 'Switch area to see its spots and forecasts; your profile, kites and favourites are kept. Outside your home area, travel times start from {base}.',
   'profile.name': 'First name',
   'profile.optional': 'optional',
   'profile.weight': 'Weight (kg)',

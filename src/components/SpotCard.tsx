@@ -9,10 +9,12 @@ import { scoreClass } from '../lib/classes'
 import { HeartButton, Stars, WgStars } from './ui'
 import { useWindguru } from '../lib/useWindguru'
 import { starsFor } from '../services/windguru'
-import { MODEL_INFO } from '../services/weather'
+import { modelLabel } from '../services/weather'
+import type { Region } from '../data/regions'
 
 interface Props {
   spot: Spot
+  region: Region
   rating: DayRating
   /** Affiché en tête de carte (mode semaine / période). */
   dateLabel?: string
@@ -47,11 +49,11 @@ export function SpotCard(p: Props) {
     if (!p.expanded) return
     let alive = true
     setWater(null)
-    getWaterTemp(spot, rating.date).then((w) => alive && setWater(w))
+    getWaterTemp(spot, rating.date, p.region.timezone).then((w) => alive && setWater(w))
     return () => {
       alive = false
     }
-  }, [spot, rating.date, p.expanded])
+  }, [spot, rating.date, p.expanded, p.region.timezone])
 
   // Accord des modèles sur la fenêtre retenue (ou toute la journée sans fenêtre).
   const conf = { high: 0, medium: 0, low: 0, none: 0 }
@@ -59,7 +61,7 @@ export function SpotCard(p: Props) {
   const rated = conf.high + conf.medium + conf.low
   const confAvg = rated ? (2 * conf.high + conf.medium) / rated : null
   const confLevel = confAvg === null ? 'none' : confAvg >= 1.5 ? 'high' : confAvg >= 0.75 ? 'medium' : 'low'
-  const mainModels = [...new Set(wgHours.map((r) => r.hour.model))].map((m) => `${MODEL_INFO[m].name}${MODEL_INFO[m].res ? ` ${MODEL_INFO[m].res}` : ''}`)
+  const mainModels = [...new Set(wgHours.map((r) => r.hour.model))].map(modelLabel)
 
   const airTemps = rating.hours.map((h) => h.hour.temp)
   const maxRain = Math.max(0, ...rating.hours.map((h) => h.hour.rainProb))
@@ -78,7 +80,9 @@ export function SpotCard(p: Props) {
   else summary = t(`summary.${rating.status}`)
 
   const waterHint = water
-    ? water.source === 'alplakes'
+    ? water.source === 'marine'
+      ? t('water.marine')
+      : water.source === 'alplakes'
       ? `${t('water.alplakes')}${water.note === 'today' ? ` – ${t('water.today')}` : ''}`
       : t('water.estimate')
     : undefined
@@ -141,7 +145,7 @@ export function SpotCard(p: Props) {
           {p.transport === 'transit' && (
             <TransitBlock home={p.home} spot={spot} date={rating.date} startHour={rating.window?.start ?? null} />
           )}
-          <HourlyTable rating={rating} wgLimits={wg.limits} showImpact={p.showImpact} />
+          <HourlyTable rating={rating} region={p.region} wgLimits={wg.limits} showImpact={p.showImpact} />
           <div className="links">
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${spot.lat},${spot.lon}`} target="_blank" rel="noreferrer">{t('link.route')}</a>
             <a href={`https://www.windy.com/${spot.lat}/${spot.lon}?wind,${spot.lat},${spot.lon},11`} target="_blank" rel="noreferrer">Windy ↗</a>
@@ -150,9 +154,11 @@ export function SpotCard(p: Props) {
                 Windguru ↗
               </a>
             )}
-            <a href={lang === 'en' ? 'https://www.meteoswiss.admin.ch/' : 'https://www.meteosuisse.admin.ch/'} target="_blank" rel="noreferrer">
-              {lang === 'en' ? 'MeteoSwiss ↗' : 'MétéoSuisse ↗'}
+            {p.region.meteoLink && (
+            <a href={lang === 'en' ? p.region.meteoLink.urlEn ?? p.region.meteoLink.url : p.region.meteoLink.url} target="_blank" rel="noreferrer">
+              {lang === 'en' ? p.region.meteoLink.labelEn : p.region.meteoLink.label} ↗
             </a>
+            )}
           </div>
         </div>
       )}
